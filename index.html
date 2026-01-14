@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title> Street Furniture Editor (Final Fixed)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Work+Sans:wght@300;400;600;800&display=swap');
+
+    :root{
+      --leftW: 240px;
+      --rightW: 220px;
+      --edgeGap: 12px;
+    }
+
+    html,body{
+      margin:0; height:100%;
+      font-family:'Work Sans', sans-serif;
+      overflow:hidden; background:#000;
+      /* Cursor */
+      cursor: url('color-arctic-lime-pointer.png'), auto; 
+    }
+    
+    button, .item, canvas, input, select {
+      cursor: url('color-arctic-lime-pointer.png'), pointer !important;
+    }
+
+    body{
+      background:
+        linear-gradient(180deg, rgba(0,0,0,.3), rgba(0,0,0,.1)),
+        url('Gemini_Generated_Image_eg5v3ceg5v3ceg5v.png') center/cover no-repeat;
+    }
+
+    #container{width:100vw;height:100vh}
+
+    /* ===== Sidebars ===== */
+    .sidebar{
+      position:fixed; top:var(--edgeGap); bottom:var(--edgeGap);
+      padding:20px; display:flex; flex-direction:column; gap:14px; overflow:auto;
+      z-index:9500; color:#fff;
+      background: rgba(255,255,255,.10);
+      border: 1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(6px);
+      border-radius:16px;
+      box-shadow:0 8px 24px rgba(0,0,0,.25);
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,.45) transparent;
+    }
+    .sidebar::-webkit-scrollbar{ width:8px; }
+    .sidebar::-webkit-scrollbar-track{ background: transparent; margin:6px; }
+    .sidebar::-webkit-scrollbar-thumb{
+      background: rgba(255,255,255,.35);
+      border-radius: 10px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+
+    #leftbar{ left:var(--edgeGap); width:var(--leftW); }
+    #rightbar{ right:var(--edgeGap); width:var(--rightW); }
+    #rightbar .panel:first-of-type{ margin-top:100px; }
+
+    .brand{
+      position:fixed; top:16px;
+      right:calc(var(--rightW) + var(--edgeGap) + -170px);
+      z-index:9999; pointer-events:none; width:200px;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,.4));
+    }
+
+    /* ===== HUD ===== */
+    .hud{
+      position:fixed; left:30%; transform:translateX(-30%);
+      bottom: calc(var(--edgeGap) + 6px);
+      top:auto;
+      display:flex; gap:12px; z-index:9600; pointer-events:auto;
+      max-width: min(92vw, 1200px); flex-wrap:wrap; justify-content:center;
+    }
+
+    /* ===== Menu & Buttons ===== */
+    .group{display:flex;flex-direction:column;gap:6px}
+    .group-title{font-weight:700; letter-spacing:.6px; font-size:13px; color:#ffffff; opacity:.85; margin-top:8px;}
+    .item{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      padding:10px 12px; border-radius:12px; font-size:14px;
+      background: rgba(255,255,255,.12); color:#ffffff;
+      border:1px solid rgba(255,255,255,.22);
+      transition:.15s ease; box-shadow:0 1px 0 rgba(0,0,0,.08);
+    }
+    .item:hover{ background: rgba(255,255,255,.18); }
+    .item.active{
+      background:#ffffff !important; color:#666666 !important; border-color:#ffffff !important;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.04), 0 2px 6px rgba(0,0,0,.12);
+    }
+    .item .count{opacity:.9}
+    .item.active .count{color:#777; opacity:1}
+    .sep{height:10px}
+
+    .panel{display:flex;flex-direction:column;gap:10px}
+    .ctrl{
+      padding:10px 12px; border:none; border-radius:12px; color:#fff; font-size:14px;
+      background: rgba(255,255,255,.12); text-align:left; box-shadow:0 1px 0 rgba(0,0,0,.08);
+      border:1px solid rgba(255,255,255,.22); transition:.15s ease;
+    }
+    .ctrl:hover{ background: rgba(255,255,255,.18); }
+    .ctrl.secondary, .ctrl.warn{ background: rgba(255,255,255,.12); }
+    .ctrl:active{transform:translateY(1px)}
+    
+    .ctrl.delete-btn {
+        background: rgba(255, 60, 60, 0.25);
+        border: 1px solid rgba(255, 60, 60, 0.4);
+        font-weight: 600; color: #ffcccc;
+    }
+    .ctrl.delete-btn:hover { background: rgba(255, 60, 60, 0.4); color: #fff; }
+
+    .ctrl.music-on {
+        background: #aaffaa33;
+        border-color: #aaffaa;
+        color: #eeffee;
+        font-weight: bold;
+    }
+
+    .status{
+      margin-top:8px; padding:10px 12px; border-radius:12px;
+      background: rgba(255,255,255,.10);
+      border:1px solid rgba(255,255,255,.18);
+      color:#f5f5f5; font-size:13px; line-height:1.5;
+    }
+
+    .prop-panel {
+        display:none; 
+        flex-direction:column; gap:8px;
+        background: rgba(0,0,0,0.2);
+        padding: 10px; border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.1);
+    }
+    .prop-row { display:flex; align-items:center; justify-content:space-between; font-size:13px; }
+    input[type="color"] { border:none; width:40px; height:24px; background:none; padding:0; }
+
+    canvas{display:block}
+    .pad-left  {padding-left: calc(var(--leftW)  + var(--edgeGap)*2 + 8px);}
+    .pad-right {padding-right:calc(var(--rightW) + var(--edgeGap)*2 + 8px);}
+    input[type="range"]{width:100%}
+    select, input[type="number"]{border-radius:10px; border:1px solid rgba(255,255,255,.25); background:rgba(0,0,0,.2); color:#fff; padding:6px 8px; outline:none}
+    .mono{font-variant-numeric:tabular-nums;}
+
+    .bottom-hud{
+      position:fixed; left:50%; transform:translateX(-50%);
+      bottom: var(--edgeGap); z-index:9700; pointer-events:none;
+    }
+    .cam-pill{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:8px 12px; border-radius:999px;
+      background: rgba(255,255,255,.10);
+      border:1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(6px);
+      color:#fff; font-weight:700;
+      box-shadow:0 8px 24px rgba(0,0,0,.25);
+    }
+    body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:180px;background:url("images/clouds.png") center bottom/cover no-repeat;z-index:9000;pointer-events:none;}
+  </style>
+</head>
+<body>
+  <img class="brand" id="mainLogo" src="images/logo.png" alt="LocalLoop BKK">
+
+  <audio id="bgMusic" loop>
+    <source src="https://edhwbkcmxgisqnznryhp.supabase.co/storage/v1/object/public/models/Models/music.mp3" type="audio/mpeg">
+    <source src="https://edhwbkcmxgisqnznryhp.supabase.co/storage/v1/object/public/models/music.mp3" type="audio/mpeg">
+  </audio>
+
+  <div class="hud" id="hud"></div>
+
+  <aside id="leftbar" class="sidebar">
+    <div class="group" id="menu"></div>
+  </aside>
+
+  <aside id="rightbar" class="sidebar">
+    <div class="panel">
+      <button class="ctrl" id="btn_music">🔇 Music: OFF</button>
+      <button class="ctrl warn"      id="btn_snap">📷 Snapshot</button>
+      <button class="ctrl"           id="btn_submit">✔ Submit</button>
+      <button class="ctrl secondary" id="btn_undo">⟲ Undo</button>
+    </div>
+
+    <div class="panel" id="propPanelWrapper" style="display:none">
+       <div class="status" style="margin-bottom:8px; margin-top:0; background:rgba(255,255,255,0.15)">
+         <b>✨ Selected: <span id="selNameDisp"></span></b>
+       </div>
+       <button class="ctrl delete-btn" id="btn_delete_sel">🗑 Delete Object</button>
+
+       <div class="prop-panel" style="display:flex; margin-top:8px">
+         <div class="prop-row">
+           <span>🎨 Color</span>
+           <input type="color" id="objColor" value="#ffffff">
+         </div>
+         <div class="prop-row" style="margin-top:8px">
+            <span>📏 Scale</span>
+            <input type="number" id="objScale" step="0.1" value="1.0" style="width:70px">
+         </div>
+       </div>
+    </div>
+
+    <div class="panel" style="margin-top:8px">
+      <div class="status" style="margin-bottom:8px; margin-top:0">
+        <b>Rotation</b>
+      </div>
+      <button class="ctrl" id="btn_rot_holdL">⟲ Rotate Left (hold)</button>
+      <button class="ctrl" id="btn_rot_holdR">⟳ Rotate Right (hold)</button>
+      <input id="rotSlider" type="range" min="0" max="360" value="0" step="1" style="margin-top:8px" />
+      <div class="status" style="margin-top:6px">
+        <label style="display:block;margin-bottom:6px">
+          Axis:
+          <select id="rotAxis">
+            <option value="z">Yaw (Z)</option>
+            <option value="y">Pitch (Y)</option>
+            <option value="x">Roll (X)</option>
+          </select>
+        </label>
+        <b>Angle (<span id="axisLabel">Z</span>):</b> <span id="rotDeg">0°</span>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:8px">
+      <button class="ctrl"           id="btn_grid_minus">➖ Grid −</button>
+      <button class="ctrl"           id="btn_grid_plus">➕ Grid +</button>
+      <button class="ctrl secondary" id="btn_grid_random">🎲 Random Grid: OFF</button>
+    </div>
+
+    <div class="status" id="statusBox">
+      <div><b>Total placed:</b> <span id="totalPlaced">0</span></div>
+      <div><b>Grid cell:</b> <span id="gridSizeLabel">350</span></div>
+    </div>
+  </aside>
+
+  <div id="container" class="pad-left pad-right"></div>
+  <div class="bottom-hud" id="bottomHud">
+    <div class="cam-pill">🎥 Camera yaw&nbsp;<span id="camYaw" class="mono">0°</span></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.119.1/build/three.module.js';
+    import { OrbitControls } from 'https://unpkg.com/three@0.119.1/examples/jsm/controls/OrbitControls.js';
+    import { GLTFLoader } from 'https://unpkg.com/three@0.119.1/examples/jsm/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'https://unpkg.com/three@0.119.1/examples/jsm/loaders/DRACOLoader.js';
+
+    /* ---------- AUDIO LOGIC ---------- */
+    const bgMusic = document.getElementById('bgMusic');
+    const btnMusic = document.getElementById('btn_music');
+    let isMusicPlaying = false;
+    bgMusic.volume = 0.4; 
+
+    btnMusic.addEventListener('click', () => {
+      if(isMusicPlaying){
+        bgMusic.pause();
+        btnMusic.textContent = "🔇 Music: OFF";
+        btnMusic.classList.remove('music-on');
+      } else {
+        bgMusic.play().then(()=>{
+          btnMusic.textContent = "🎵 Music: ON";
+          btnMusic.classList.add('music-on');
+        }).catch(err => {
+          console.warn("Audio Play Error:", err);
+          alert("Audio file not found or browser blocked autoplay.");
+        });
+      }
+      isMusicPlaying = !isMusicPlaying;
+    });
+
+    /* ---------- THREE: scene ---------- */
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 1, 20000);
+    camera.position.set(1000,1000,1000); camera.up.set(0,0,1);
+
+    const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+    renderer.setSize(innerWidth,innerHeight);
+    renderer.setPixelRatio(devicePixelRatio);
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    document.getElementById('container').appendChild(renderer.domElement);
+
+    function getMouseNDC(e){
+      const r = renderer.domElement.getBoundingClientRect();
+      return new THREE.Vector2(
+        ((e.clientX - r.left) / r.width) * 2 - 1,
+        -((e.clientY - r.top)  / r.height) * 2 + 1
+      );
+    }
+
+    /* ===== Capture & Gallery ===== */
+    let galleryWin = null;
+    const GKEY = { snapshot:'ll_snapshots', submit:'ll_submits' };
+    function capturePNG(){
+      renderer.render(scene, camera);
+      return renderer.domElement.toDataURL('image/png');
+    }
+    function saveLocal(type, dataUrl, meta={}){
+      const k   = GKEY[type];
+      if(!k) return;
+      const arr = JSON.parse(localStorage.getItem(k) || '[]');
+      arr.unshift({ dataUrl, meta, ts: Date.now() });
+      localStorage.setItem(k, JSON.stringify(arr));
+    }
+    function sendToGallery(type, dataUrl, meta={}){
+      try{
+        if(!galleryWin || galleryWin.closed){
+          galleryWin = window.open('gallery.html', 'll_gallery');
+        }
+        const targetOrigin = (location.origin && location.origin !== 'null') ? location.origin : '*';
+        setTimeout(() => galleryWin.postMessage({ type, dataUrl, meta }, targetOrigin), 1000);
+      }catch(e){}
+      saveLocal(type, dataUrl, meta);
+    }
+
+    /* ===== Starfield & Grid ===== */
+    const stars = (() => {
+      const g = new THREE.BufferGeometry();
+      const COUNT = 4000, spread = 8000;
+      const p = new Float32Array(COUNT*3);
+      for(let i=0;i<COUNT;i++){
+        p[i*3  ]=(Math.random()*2-1)*spread;
+        p[i*3+1]=(Math.random()*2-1)*spread;
+        p[i*3+2]=(Math.random()*2-1)*spread;
+      }
+      g.setAttribute('position', new THREE.BufferAttribute(p,3));
+      const m = new THREE.PointsMaterial({size:2, sizeAttenuation:true, color:0xffffff, transparent:true, opacity:.9});
+      const pts = new THREE.Points(g,m); pts.renderOrder=-999; scene.add(pts);
+      const mouse={x:0,y:0};
+      window.addEventListener('mousemove', e=>{ mouse.x=e.clientX/innerWidth-.5; mouse.y=e.clientY/innerHeight-.5; });
+      return { update(){ pts.rotation.z+=0.0005; pts.position.x=mouse.x*80; pts.position.y=-mouse.y*80; } };
+    })();
+
+    let gridSize = 20;
+    let boxSize  = 350;
+    const CELL_MIN = 350;
+
+    let grid = new THREE.GridHelper(gridSize*boxSize, gridSize, 0x333333, 0x333333);
+    grid.rotation.x = Math.PI/2; scene.add(grid);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneBufferGeometry(gridSize*boxSize, gridSize*boxSize),
+      new THREE.MeshBasicMaterial({visible:false})
+    ); scene.add(ground);
+
+    function refreshGridLabels(){
+      document.getElementById('gridSizeLabel').textContent = boxSize.toString();
+    }
+    function rebuildGrid(){
+      boxSize = Math.max(boxSize, CELL_MIN);
+      scene.remove(grid); 
+      grid = new THREE.GridHelper(gridSize*boxSize, gridSize, 0x333333, 0x333333);
+      grid.rotation.x = Math.PI/2; scene.add(grid);
+      ground.geometry = new THREE.PlaneBufferGeometry(gridSize*boxSize, gridSize*boxSize);
+      refreshGridLabels();
+    }
+    refreshGridLabels();
+
+    /* --- LIGHTING --- */
+    scene.add(new THREE.HemisphereLight(0xffffff,0x444444, 2.0));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    dirLight.position.set(500, 500, 1000);
+    scene.add(dirLight);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    /* ---------- LOADER SETUP ---------- */
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://unpkg.com/three@0.119.1/examples/js/libs/draco/gltf/');
+    const loader = new GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);
+    const siteLoader = new GLTFLoader(); 
+    siteLoader.setDRACOLoader(dracoLoader);
+
+    /* ✅ FIX: ใช้ URL แบบเจาะจงที่ User ให้มา
+       URL Base คือ: https://.../models/Models/
+    */
+    const BASE_URL = 'https://edhwbkcmxgisqnznryhp.supabase.co/storage/v1/object/public/models/Models/';
+
+    /* ---------- SITE model ---------- */
+    // สมมติว่า earth.glb ก็อยู่ในโฟลเดอร์ Models เหมือนกัน (ถ้าไม่อยู่ มันจะขึ้น Error แต่ไม่พัง)
+    siteLoader.load(BASE_URL + 'earth.glb', gltf=>{
+      const model=gltf.scene; scene.add(model); model.rotation.x=Math.PI/2;
+      const box=new THREE.Box3().setFromObject(model), size=new THREE.Vector3(), center=new THREE.Vector3();
+      box.getSize(size); box.getCenter(center);
+      const gridWidth=gridSize*boxSize; const scale=gridWidth/Math.max(size.x,size.y);
+      model.scale.setScalar(scale); model.scale.multiplyScalar(2);
+      model.position.set(-center.x*model.scale.x, -center.y*model.scale.y, -5);
+    }, undefined, (err)=>{ 
+        // ถ้าโหลดไม่เจอ ให้ลองโหลดแบบไม่มี /Models/ (เผื่อไฟล์ Earth อยู่นอกสุด)
+        console.warn("Retrying Earth model at root...");
+        siteLoader.load('https://edhwbkcmxgisqnznryhp.supabase.co/storage/v1/object/public/models/earth.glb', gltf2=>{
+            const model=gltf2.scene; scene.add(model); model.rotation.x=Math.PI/2;
+             // ... logic จัดการขนาดเหมือนข้างบน ...
+             const box=new THREE.Box3().setFromObject(model), size=new THREE.Vector3(), center=new THREE.Vector3();
+             box.getSize(size); box.getCenter(center);
+             const gridWidth=gridSize*boxSize; const scale=gridWidth/Math.max(size.x,size.y);
+             model.scale.setScalar(scale); model.scale.multiplyScalar(2);
+             model.position.set(-center.x*model.scale.x, -center.y*model.scale.y, -5);
+        });
+    });
+
+    /* ---------- GROUPS DEFINITION ---------- */
+    const GROUPS = {
+      '01 Seating Module': ['01 Seating Module::01','01 Seating Module::02','01 Seating Module::03'],
+      '02 Shade Structure': ['02 Shade Structure::01','02 Shade Structure::02','02 Shade Structure::03'],
+      '03 Waste Station': ['03 Waste Station::01','03 Waste Station::02','03 Waste Station::03'],
+      '04 04 Scooter Parking and bike': ['04 Scooter Parking and bike::01','04 Scooter Parking and bike::02','04 Scooter Parking and bike::03'],
+      '05 Community Notice Board': ['05 Community Notice Board::01','05 Community Notice Board::02','05 Community Notice Board::03'],
+      '06 Directional Signpost System': ['06 Directional Signpost System::01','06 Directional Signpost System::02','06 Directional Signpost System::03'],
+      '07 Area Map “You Are Here” Totem': ['07 Area Map “You Are Here” Totem::01','07 Area Map “You Are Here” Totem::02','07 Area Map “You Are Here” Totem::03'],
+      '08 Bollard Set': ['08 Bollard Set::01','08 Bollard Set::02','08 Bollard Set::03'],
+      '09 Handrail': ['09 Handrail::01','09 Handrail::02','09 Handrail::03'],
+      '10 Pedestrian Light Pole': ['10 Pedestrian Light Pole::01','10 Pedestrian Light Pole::02','10 Pedestrian Light Pole::03'],
+      '11 Smart Pole (Modular)': ['11 Smart Pole (Modular)::01','11 Smart Pole (Modular)::02','11 Smart Pole (Modular)::03'],
+      '12 Planter': ['12 Planter::01','12 Planter::02','12 Planter::03'],
+      '13 Public Art and Landmark Element': ['13 Public Art and Landmark Element::01','13 Public Art and Landmark Element::02','13 Public Art and Landmark Element::03'],
+      '14 Pavilion': ['14 Pavilion::01','14 Pavilion::02','14 Pavilion::03'],
+      '15 Outdoor Table': ['15 Outdoor Table::01','15 Outdoor Table::02','15 Outdoor Table::03'],
+      '16 Drinking Water Refill Station': ['16 Drinking Water Refill Station::01','16 Drinking Water Refill Station::02','16 Drinking Water Refill Station::03'],
+      '17 bike rack': ['17 bike rack::01','17 bike rack::02','17 bike rack::03'],
+      '18 Mailbox': ['18 Mailbox::01','18 Mailbox::02','18 Mailbox::03']
+    };
+
+    const SCALE = {}; 
+    Object.values(GROUPS).flat().forEach(k => SCALE[k] = 100);
+    const templates={}, counts={}, buttons={}, modelNames=[...new Set(Object.values(GROUPS).flat())];
+    modelNames.forEach(n=>counts[n]=0);
+
+    /* ---------- MANUAL LOADING SECTION ---------- */
+    const load = (name, filePath) => {
+      // 1. ตัดคำว่า "Model/" หรือ "Models/" ทิ้งให้หมด เพื่อให้เหลือแค่ชื่อโฟลเดอร์ข้างใน
+      // เพราะใน BASE_URL เราใส่ .../Models/ รอไว้แล้ว
+      const cleanPath = filePath.replace(/^Model\/|^Models\/|^MODEL\//, '');
+      
+      // 2. Encode URL (แปลงเว้นวรรคเป็น %20)
+      const finalUrl = BASE_URL + encodeURI(cleanPath);
+
+      loader.load(finalUrl, (gltf) => {
+        const obj = gltf.scene;
+        obj.rotation.x = Math.PI / 2; 
+        const box = new THREE.Box3().setFromObject(obj);
+        const center = box.getCenter(new THREE.Vector3());
+        const min = box.min.clone();
+        
+        const wrap = new THREE.Group();
+        wrap.add(obj);
+        obj.position.set(-center.x, -center.y, -min.z);
+
+        wrap.traverse(n => {
+          if(n.isMesh) { 
+            n.castShadow = true; 
+            n.receiveShadow = true;
+            if(n.material) {
+                n.material = n.material.clone();
+                n.material.side = THREE.DoubleSide;
+            }
+          }
+        });
+        templates[name] = wrap;
+      }, undefined, (err) => { 
+          console.error(`❌ Load Error [${name}]`, err); 
+          console.log("Failed URL:", finalUrl);
+      });
+    };
+
+    /* --- LOAD ALL MODELS --- */
+    // Path ในนี้ ไม่ต้องแก้ครับ ระบบจะตัด Model/ ออกแล้วไปต่อกับ BASE_URL ที่ถูกต้องเอง
+    load('01 Seating Module::01', 'Model/01 Seating Module/01.glb');
+    load('01 Seating Module::02', 'Model/01 Seating Module/02.glb');
+    load('01 Seating Module::03', 'Model/01 Seating Module/03.glb');
+    load('02 Shade Structure::01', 'Model/02 Shade Structure/01.glb');
+    load('02 Shade Structure::02', 'Model/02 Shade Structure/02.glb');
+    load('02 Shade Structure::03', 'Model/02 Shade Structure/03.glb');
+    load('03 Waste Station::01', 'Model/03 Waste Station/01.glb');
+    load('03 Waste Station::02', 'Model/03 Waste Station/02.glb');
+    load('03 Waste Station::03', 'Model/03 Waste Station/03.glb');
+    load('04 Scooter Parking and bike::01', 'Model/04 Scooter Parking and bike/01.glb');
+    load('04 Scooter Parking and bike::02', 'Model/04 Scooter Parking and bike/02.glb');
+    load('04 Scooter Parking and bike::03', 'Model/04 Scooter Parking and bike/03.glb');
+    load('05 Community Notice Board::01', 'Model/05 Community Notice Board/01.glb');
+    load('05 Community Notice Board::02', 'Model/05 Community Notice Board/02.glb');
+    load('05 Community Notice Board::03', 'Model/05 Community Notice Board/03.glb');
+    load('06 Directional Signpost System::01', 'Model/06 Directional Signpost System/01.glb');
+    load('06 Directional Signpost System::02', 'Model/06 Directional Signpost System/02.glb');
+    load('06 Directional Signpost System::03', 'Model/06 Directional Signpost System/03.glb');
+    load('07 Area Map “You Are Here” Totem::01', 'Model/07 Area Map “You Are Here” Totem/01.glb');
+    load('07 Area Map “You Are Here” Totem::02', 'Model/07 Area Map “You Are Here” Totem/02.glb');
+    load('07 Area Map “You Are Here” Totem::03', 'Model/07 Area Map “You Are Here” Totem/03.glb');
+    load('08 Bollard Set::01', 'Model/08 Bollard Set/01.glb');
+    load('08 Bollard Set::02', 'Model/08 Bollard Set/02.glb');
+    load('08 Bollard Set::03', 'Model/08 Bollard Set/03.glb');
+    load('09 Handrail::01', 'Model/09 Handrail/01.glb');
+    load('09 Handrail::02', 'Model/09 Handrail/02.glb');
+    load('09 Handrail::03', 'Model/09 Handrail/03.glb');
+    load('10 Pedestrian Light Pole::01', 'Model/10 Pedestrian Light Pole/01.glb');
+    load('10 Pedestrian Light Pole::02', 'Model/10 Pedestrian Light Pole/02.glb');
+    load('10 Pedestrian Light Pole::03', 'Model/10 Pedestrian Light Pole/03.glb');
+    load('11 Smart Pole (Modular)::01', 'Model/11 Smart Pole (Modular)/01.glb');
+    load('11 Smart Pole (Modular)::02', 'Model/11 Smart Pole (Modular)/02.glb');
+    load('11 Smart Pole (Modular)::03', 'Model/11 Smart Pole (Modular)/03.glb');
+    load('12 Planter::01', 'Model/12 Planter/01.glb');
+    load('12 Planter::02', 'Model/12 Planter/02.glb');
+    load('12 Planter::03', 'Model/12 Planter/03.glb');
+    load('13 Public Art and Landmark Element::01', 'Model/13 Public Art and Landmark Element/01.glb');
+    load('13 Public Art and Landmark Element::02', 'Model/13 Public Art and Landmark Element/02.glb');
+    load('13 Public Art and Landmark Element::03', 'Model/13 Public Art and Landmark Element/03.glb');
+    load('14 Pavilion::01', 'Model/14 Pavilion/01.glb');
+    load('14 Pavilion::02', 'Model/14 Pavilion/02.glb');
+    load('14 Pavilion::03', 'Model/14 Pavilion/03.glb');
+    load('15 Outdoor Table::01', 'Model/15 Outdoor Table/01.glb');
+    load('15 Outdoor Table::02', 'Model/15 Outdoor Table/02.glb');
+    load('15 Outdoor Table::03', 'Model/15 Outdoor Table/03.glb');
+    load('16 Drinking Water Refill Station::01', 'Model/16 Drinking Water Refill Station/01.glb');
+    load('16 Drinking Water Refill Station::02', 'Model/16 Drinking Water Refill Station/02.glb');
+    load('16 Drinking Water Refill Station::03', 'Model/16 Drinking Water Refill Station/03.glb');
+    load('17 bike rack::01', 'Model/17 bike rack/01.glb');
+    load('17 bike rack::02', 'Model/17 bike rack/02.glb');
+    load('17 bike rack::03', 'Model/17 bike rack/03.glb');
+    load('18 Mailbox::01', 'Model/18 Mailbox/01.glb');
+    load('18 Mailbox::02', 'Model/18 Mailbox/02.glb');
+    load('18 Mailbox::03', 'Model/18 Mailbox/03.glb');
+
+    /* ---------- Left menu ---------- */
+    const menu = document.getElementById('menu');
+    let activeKey = null;
+
+    const makeItem = (key) => {
+      const el = document.createElement('div');
+      el.className = 'item';
+      const menuLabel = key.includes('::') ? key.split('::')[1] : key;
+      el.innerHTML = `<span>${menuLabel}</span><span class="count" id="count_${key}">(0)</span>`;
+      el.addEventListener('click', ()=>{
+        if(!templates[key]){ 
+            console.warn(`Attempting to place ${key} but template is missing.`);
+            alert(`Model loading...\nหากรอนานแล้วยังไม่มา แสดงว่าลิงก์ผิด หรือไฟล์ไม่มีจริงครับ`); 
+            return; 
+        }
+        activeKey = key;
+        const fullLabel = key.replace('::',' / ');
+        document.getElementById('selNameDisp').textContent = fullLabel;
+        Object.values(buttons).forEach(b=>b.classList.remove('active'));
+        el.classList.add('active');
+        setSelected(null);
+      });
+      buttons[key]=el; return el;
+    };
+
+    Object.entries(GROUPS).forEach(([title, items], idx)=>{
+      const wrap = document.createElement('div'); wrap.className='group';
+      const h = document.createElement('div'); h.className='group-title'; h.textContent=title;
+      wrap.appendChild(h); items.forEach(k=>wrap.appendChild(makeItem(k)));
+      if(idx!==0) menu.appendChild(document.createElement('div')).className='sep';
+      menu.appendChild(wrap);
+    });
+
+    /* ---------- Controls / counters ---------- */
+    let currentBody = 'Earth';
+    const placedStack=[]; let totalPlaced=0;
+    const updateCount = (key) => {
+      const el = document.getElementById('count_'+key);
+      if(el) el.textContent = `(${counts[key]})`;
+      document.getElementById('totalPlaced').textContent = totalPlaced.toString();
+    };
+
+    document.getElementById('btn_undo').addEventListener('click', ()=>{
+      if(!placedStack.length) return;
+      const obj = placedStack.pop(); const type = obj.userData.type;
+      scene.remove(obj); counts[type]--; totalPlaced--; updateCount(type);
+      if(selected===obj) setSelected(null);
+    });
+
+    document.getElementById('btn_snap').addEventListener('click', ()=>{
+      const url  = capturePNG();
+      const link = document.createElement('a');
+      link.download = 'scene.png'; link.href = url; link.click();
+      sendToGallery('snapshot', url, { body: currentBody, camYaw: Math.round(getCameraYawDeg()) });
+    });
+
+    document.getElementById('btn_submit').addEventListener('click', ()=>{
+      const summaryArr  = modelNames.reduce((acc,k)=> (counts[k] ? acc.concat([[k, counts[k]]]) : acc), []);
+      const summaryText = summaryArr.length ? summaryArr.map(([k,c]) => `${k}: ${c}`).join('\n') : 'No items.';
+      alert('Submitted!\n' + summaryText);
+      const url  = capturePNG();
+      sendToGallery('submit', url, { body: currentBody, camYaw: Math.round(getCameraYawDeg()), summary: summaryText });
+    });
+
+    /* ---------- DELETE FUNCTIONALITY ---------- */
+    function deleteSelectedObject(){
+      if(!selected) return;
+      scene.remove(selected);
+      if(helper){ scene.remove(helper); helper = null; }
+
+      const type = selected.userData.type;
+      counts[type]--; 
+      totalPlaced--; 
+      updateCount(type);
+
+      const idx = placedStack.indexOf(selected);
+      if(idx > -1) placedStack.splice(idx, 1);
+
+      selected = null;
+      document.getElementById('propPanelWrapper').style.display = 'none';
+      document.getElementById('selNameDisp').textContent = '—';
+    }
+
+    document.getElementById('btn_delete_sel').addEventListener('click', deleteSelectedObject);
+    window.addEventListener('keydown', (e)=>{
+      if((e.key === 'Delete' || e.key === 'Backspace') && selected) {
+        deleteSelectedObject();
+      }
+    });
+
+    /* ---------- Selection & properties ---------- */
+    let selected = null, helper = null;
+    let ROT_AXIS = 'z';
+    const rotAxisSel = document.getElementById('rotAxis');
+    const axisLabel = document.getElementById('axisLabel');
+    function normDeg(d){ return ((d%360)+360)%360; }
+
+    rotAxisSel.addEventListener('change', e=>{
+      ROT_AXIS = e.target.value;
+      axisLabel.textContent = ROT_AXIS.toUpperCase();
+      if(selected){
+        const deg = normDeg(THREE.MathUtils.radToDeg(selected.rotation[ROT_AXIS]));
+        rotSlider.value = Math.round(deg);
+        document.getElementById('rotDeg').textContent = `${Math.round(deg)}°`;
+      }
+    });
+
+    const propPanel = document.getElementById('propPanelWrapper');
+    const objColorInput = document.getElementById('objColor');
+    const objScaleInput = document.getElementById('objScale');
+
+    objColorInput.addEventListener('input', (e)=>{
+      if(!selected) return;
+      const hex = e.target.value;
+      selected.traverse(c=>{
+        if(c.isMesh){
+           if(!c.userData.isUniqueMat) {
+               c.material = c.material.clone();
+               c.userData.isUniqueMat = true;
+           }
+           c.material.color.set(hex);
+           if(c.material.map) c.material.map = null; 
+           c.material.metalness = 0.1; c.material.roughness = 0.6;
+           c.material.needsUpdate = true;
+        }
+      });
+    });
+
+    objScaleInput.addEventListener('input', (e)=>{
+      if(!selected) return;
+      const s = parseFloat(e.target.value);
+      if(s > 0) {
+        selected.scale.setScalar(s);
+        if(helper) helper.update();
+      }
+    });
+
+    function setSelected(obj) {
+      if(helper){ scene.remove(helper); helper = null; }
+      selected = obj || null;
+      
+      if(selected){
+        propPanel.style.display = 'block';
+        helper = new THREE.BoxHelper(selected, 0x62d0ff);
+        scene.add(helper);
+
+        const deg = normDeg(THREE.MathUtils.radToDeg(selected.rotation[ROT_AXIS]));
+        rotSlider.value = Math.round(deg);
+        document.getElementById('rotDeg').textContent = `${Math.round(deg)}°`;
+        document.getElementById('selNameDisp').textContent = selected.userData.type.split('::')[1];
+        
+        objScaleInput.value = selected.scale.x.toFixed(2);
+
+        let foundColor = '#ffffff';
+        selected.traverse(c => {
+           if(c.isMesh && c.material && c.material.color) foundColor = '#' + c.material.color.getHexString();
+        });
+        objColorInput.value = foundColor;
+      }else{
+        propPanel.style.display = 'none';
+        document.getElementById('selNameDisp').textContent = activeKey ? activeKey.split('::')[1] : '—';
+      }
+    }
+
+    /* --- CYCLE VARIANT FUNCTION --- */
+    function cycleVariant(obj) {
+      const currentKey = obj.userData.type;
+      
+      let groupKeys = null;
+      for (const list of Object.values(GROUPS)) {
+        if (list.includes(currentKey)) { groupKeys = list; break; }
+      }
+      if (!groupKeys) return;
+
+      const idx = groupKeys.indexOf(currentKey);
+      const nextKey = groupKeys[(idx + 1) % groupKeys.length];
+      if (!templates[nextKey]) return;
+
+      const newModel = templates[nextKey].clone(true);
+      newModel.position.copy(obj.position);
+      newModel.rotation.copy(obj.rotation);
+      newModel.scale.copy(obj.scale); 
+      newModel.userData.type = nextKey;
+      newModel.name = obj.name;
+
+      let oldColor = null;
+      obj.traverse(c => { 
+        if(c.isMesh && c.material && c.material.color) oldColor = c.material.color; 
+      });
+
+      newModel.traverse(c => {
+        if (c.isMesh) {
+           c.material = c.material.clone();
+           c.userData.isUniqueMat = true;
+           if (oldColor) {
+               c.material.color.copy(oldColor);
+               c.material.map = null; 
+               c.material.metalness = 0.1; c.material.roughness = 0.6;
+           }
+        }
+      });
+
+      scene.remove(obj);
+      scene.add(newModel);
+      
+      counts[currentKey]--; counts[nextKey]++;
+      
+      const stackIdx = placedStack.indexOf(obj);
+      if(stackIdx !== -1) placedStack[stackIdx] = newModel;
+
+      setSelected(newModel);
+      updateCount(currentKey); updateCount(nextKey);
+    }
+
+
+    /* --- DRAG & MOVE + INTERACTION LOGIC --- */
+    let isDragging = false;
+    let dragItem = null;
+    let dragStartPos = new THREE.Vector2();
+    const raycaster = new THREE.Raycaster();
+
+    renderer.domElement.addEventListener('mousedown', e => {
+      const m = getMouseNDC(e);
+      dragStartPos.copy(m);
+
+      raycaster.setFromCamera(m, camera);
+      const hits = raycaster.intersectObjects(scene.children, true);
+      let pick = null;
+      for(const h of hits){
+        if(h.object === grid || h.object === ground || h.object.type === 'GridHelper') continue;
+        let node = h.object;
+        while(node && node !== scene){
+          if(node.userData && node.userData.type){ pick = node; break; }
+          node = node.parent;
+        }
+        if(pick) break;
+      }
+
+      if(pick && pick === selected) {
+        isDragging = true;
+        dragItem = pick;
+        controls.enabled = false;
+      }
+    });
+
+    renderer.domElement.addEventListener('mousemove', e => {
+      if(!isDragging || !dragItem) return;
+
+      const m = getMouseNDC(e);
+      raycaster.setFromCamera(m, camera);
+      const hit = raycaster.intersectObject(ground)[0];
+      
+      if(hit) {
+         const cell = randomGrid ? 100 : boxSize; 
+         const p = hit.point;
+         const sx = Math.round(p.x / cell) * cell;
+         const sy = Math.round(p.y / cell) * cell;
+         
+         dragItem.position.set(sx, sy, 0);
+         if(helper) helper.update();
+      }
+    });
+
+    renderer.domElement.addEventListener('mouseup', e => {
+      const m = getMouseNDC(e);
+      const dist = m.distanceTo(dragStartPos);
+      
+      if(isDragging) {
+        isDragging = false;
+        dragItem = null;
+        controls.enabled = true;
+        if(dist > 0.01) return; 
+      }
+
+      raycaster.setFromCamera(m, camera);
+      const hits = raycaster.intersectObjects(scene.children, true);
+      
+      let pick = null;
+      for(const h of hits){
+        if(h.object === grid || h.object === ground || h.object.type === 'GridHelper') continue;
+        let node = h.object;
+        while(node && node !== scene){
+          if(node.userData && node.userData.type){ pick = node; break; }
+          node = node.parent;
+        }
+        if(pick) break;
+      }
+      
+      if (pick) {
+        if (pick === selected) {
+          cycleVariant(pick); 
+        } else {
+          setSelected(pick); 
+        }
+      } else {
+        if(dist < 0.01) setSelected(null);
+      }
+    });
+
+
+    /* Rotation Logic */
+    const holdLeft  = document.getElementById('btn_rot_holdL');
+    const holdRight = document.getElementById('btn_rot_holdR');
+    let rotDir = 0; const ROT_SPEED = 0.05;
+
+    ['mousedown','touchstart'].forEach(ev=>{
+      holdLeft .addEventListener(ev, ()=> { rotDir = -1; holdLeft.classList.add('active'); });
+      holdRight.addEventListener(ev, ()=> { rotDir =  1; holdRight.classList.add('active'); });
+    });
+    ['mouseup','mouseleave','touchend','touchcancel'].forEach(ev=>{
+      holdLeft .addEventListener(ev, ()=> { rotDir = 0; holdLeft.classList.remove('active'); });
+      holdRight.addEventListener(ev, ()=> { rotDir = 0; holdRight.classList.remove('active'); });
+    });
+
+    const rotSlider = document.getElementById('rotSlider');
+    rotSlider.addEventListener('input', ()=>{
+      if(!selected) return;
+      const deg = parseFloat(rotSlider.value);
+      selected.rotation[ROT_AXIS] = THREE.MathUtils.degToRad(deg);
+      document.getElementById('rotDeg').textContent = `${Math.round(deg)}°`;
+      if(helper) helper.update();
+    });
+
+    /* Grid controls */
+    let randomGrid = false;
+    document.getElementById('btn_grid_plus').addEventListener('click', ()=>{
+      gridSize = Math.min(80, gridSize + 2); rebuildGrid();
+    });
+    document.getElementById('btn_grid_minus').addEventListener('click', ()=>{
+      gridSize = Math.max(6, gridSize - 2); rebuildGrid();
+    });
+    document.getElementById('btn_grid_random').addEventListener('click', (ev)=>{
+      randomGrid = !randomGrid; ev.currentTarget.textContent = `🎲 Random Grid: ${randomGrid ? 'ON' : 'OFF'}`;
+    });
+
+    /* Placement (double click) */
+    const ray2=new THREE.Raycaster();
+    renderer.domElement.addEventListener('dblclick', e=>{
+      if(!activeKey) return;
+      const m = getMouseNDC(e);
+      ray2.setFromCamera(m,camera);
+      const hit=ray2.intersectObject(ground)[0]; if(!hit) return;
+
+      const cell = randomGrid ? [50,80,100,120,150,200][Math.floor(Math.random()*6)] : boxSize;
+      const p=hit.point;
+      const sx = Math.round(p.x / cell) * cell;
+      const sy = Math.round(p.y / cell) * cell;
+      
+      const model=templates[activeKey].clone(true);
+      model.scale.multiplyScalar(SCALE[activeKey]??1); 
+      
+      model.position.set(sx,sy,0);
+      model.userData.type=activeKey; scene.add(model);
+
+      placedStack.push(model); counts[activeKey]++; totalPlaced++; updateCount(activeKey);
+      setSelected(model);
+    });
+
+    /* Camera yaw helper & loop */
+    const camYawEl = document.getElementById('camYaw');
+    function getCameraYawDeg(){
+      const dx = camera.position.x - controls.target.x;
+      const dy = camera.position.y - controls.target.y;
+      return (THREE.MathUtils.radToDeg(Math.atan2(dy, dx)) + 360) % 360;
+    }
+
+    function onResize(){
+      renderer.setSize(innerWidth, innerHeight);
+      camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', onResize); onResize();
+
+    (function animate(){
+      requestAnimationFrame(animate);
+      stars.update();
+      controls.update();
+
+      if(selected && rotDir !== 0){
+        selected.rotation[ROT_AXIS] += ROT_SPEED * rotDir;
+        const deg = normDeg(THREE.MathUtils.radToDeg(selected.rotation[ROT_AXIS]));
+        rotSlider.value = Math.round(deg);
+        document.getElementById('rotDeg').textContent = `${Math.round(deg)}°`;
+        if(helper) helper.update();
+      }
+
+      camYawEl.textContent = `${Math.round(getCameraYawDeg())}°`;
+      renderer.render(scene,camera);
+    })();
+  </script>
+</body>
+</html>
